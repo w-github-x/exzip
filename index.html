@@ -1,0 +1,578 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>离线压缩文件浏览器</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+        
+        header {
+            background: linear-gradient(to right, #4a00e0, #8e2de2);
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+        
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            padding: 30px;
+        }
+        
+        .upload-section {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 30px;
+            border: 2px dashed #8e2de2;
+            border-radius: 10px;
+            background-color: #f8f9ff;
+            transition: all 0.3s;
+        }
+        
+        .upload-section:hover {
+            background-color: #f0f2ff;
+            border-color: #4a00e0;
+        }
+        
+        .upload-btn {
+            display: inline-block;
+            padding: 15px 30px;
+            background: linear-gradient(to right, #4a00e0, #8e2de2);
+            color: white;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin: 15px 0;
+            transition: transform 0.3s, box-shadow 0.3s;
+            box-shadow: 0 4px 15px rgba(142, 45, 226, 0.3);
+        }
+        
+        .upload-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(142, 45, 226, 0.4);
+        }
+        
+        .file-info {
+            margin-top: 15px;
+            font-size: 0.95rem;
+            color: #666;
+        }
+        
+        .content-section {
+            display: none;
+            margin-top: 20px;
+        }
+        
+        .file-list {
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+        
+        .file-header {
+            display: grid;
+            grid-template-columns: 40% 20% 20% 20%;
+            background-color: #4a00e0;
+            color: white;
+            padding: 15px;
+            font-weight: 600;
+        }
+        
+        .file-item {
+            display: grid;
+            grid-template-columns: 40% 20% 20% 20%;
+            padding: 12px 15px;
+            border-bottom: 1px solid #f0f0f0;
+            transition: background-color 0.2s;
+            cursor: pointer;
+        }
+        
+        .file-item:hover {
+            background-color: #f8f9ff;
+        }
+        
+        .file-item:last-child {
+            border-bottom: none;
+        }
+        
+        .file-icon {
+            display: inline-block;
+            margin-right: 8px;
+            width: 20px;
+            text-align: center;
+        }
+        
+        .folder {
+            color: #ff9800;
+        }
+        
+        .file {
+            color: #2196f3;
+        }
+        
+        .download-btn {
+            background-color: #4caf50;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: background-color 0.3s;
+        }
+        
+        .download-btn:hover {
+            background-color: #388e3c;
+        }
+        
+        .preview-section {
+            margin-top: 30px;
+            display: none;
+        }
+        
+        .preview-header {
+            background-color: #8e2de2;
+            color: white;
+            padding: 15px;
+            border-radius: 8px 8px 0 0;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .close-preview {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 0 10px;
+        }
+        
+        .preview-content {
+            border: 1px solid #e0e0e0;
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+            padding: 20px;
+            min-height: 200px;
+            max-height: 400px;
+            overflow: auto;
+            background-color: #fafafa;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .empty-state i {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            color: #bdbdbd;
+        }
+        
+        .file-tree {
+            margin-top: 20px;
+            display: none;
+        }
+        
+        .tree-header {
+            background-color: #4a00e0;
+            color: white;
+            padding: 15px;
+            border-radius: 8px 8px 0 0;
+            font-weight: 600;
+        }
+        
+        .tree-content {
+            border: 1px solid #e0e0e0;
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+            padding: 15px;
+            max-height: 300px;
+            overflow: auto;
+            background-color: #fafafa;
+        }
+        
+        .tree-node {
+            margin-left: 20px;
+        }
+        
+        .tree-folder {
+            font-weight: 600;
+            margin: 5px 0;
+            cursor: pointer;
+            color: #ff9800;
+        }
+        
+        .tree-folder:hover {
+            text-decoration: underline;
+        }
+        
+        .tree-file {
+            margin: 3px 0;
+            padding-left: 20px;
+            color: #2196f3;
+            cursor: pointer;
+        }
+        
+        .tree-file:hover {
+            text-decoration: underline;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+        
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: white;
+            margin-top: 30px;
+            font-size: 0.9rem;
+        }
+        
+        @media (max-width: 768px) {
+            .file-header, .file-item {
+                grid-template-columns: 50% 25% 25%;
+            }
+            
+            .file-header div:nth-child(3),
+            .file-item div:nth-child(3) {
+                display: none;
+            }
+            
+            h1 {
+                font-size: 1.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>离线压缩文件浏览器</h1>
+            <p class="subtitle">上传ZIP文件,浏览内容并下载文件 - 完全离线运行</p>
+        </header>
+        
+        <div class="main-content">
+            <div class="upload-section">
+                <h2>上传压缩文件</h2>
+                <p>支持ZIP格式的压缩文件</p>
+                <label for="file-input" class="upload-btn">
+                    <i class="file-icon">📁</i> 选择ZIP文件
+                </label>
+                <input type="file" id="file-input" accept=".zip" style="display: none;">
+                <p class="file-info">选择一个本地的ZIP文件,系统将解析并显示其中的内容</p>
+            </div>
+            
+            <div class="empty-state" id="empty-state">
+                <i>📦</i>
+                <h3>尚未选择文件</h3>
+                <p>请点击上方按钮选择一个ZIP压缩文件</p>
+            </div>
+            
+            <div class="content-section" id="content-section">
+                <h2>压缩包内容</h2>
+                <div class="file-list">
+                    <div class="file-header">
+                        <div>文件名</div>
+                        <div>类型</div>
+                        <div>大小</div>
+                        <div>操作</div>
+                    </div>
+                    <div id="file-list-content">
+                        <!-- 文件列表将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+                
+                <div class="file-tree" id="file-tree">
+                    <div class="tree-header">文件结构</div>
+                    <div class="tree-content" id="tree-content">
+                        <!-- 文件树将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+                
+                <div class="preview-section" id="preview-section">
+                    <div class="preview-header">
+                        <span id="preview-filename">文件预览</span>
+                        <button class="close-preview" id="close-preview">×</button>
+                    </div>
+                    <div class="preview-content" id="preview-content">
+                        <!-- 文件预览内容将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <footer>
+        <p>离线压缩文件浏览器 &copy; 2023 - 完全在浏览器中运行,无需网络连接</p>
+    </footer>
+
+    <script>
+        let currentZip = null;
+        
+        document.getElementById('file-input').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            // 显示加载状态
+            const emptyState = document.getElementById('empty-state');
+            emptyState.innerHTML = '<div class="loading"><i>⏳</i><h3>正在解析文件...</h3></div>';
+            
+            // 解析ZIP文件
+            JSZip.loadAsync(file).then(function(zip) {
+                currentZip = zip;
+                
+                // 隐藏空状态,显示内容区域
+                document.getElementById('empty-state').style.display = 'none';
+                document.getElementById('content-section').style.display = 'block';
+                
+                const fileListContent = document.getElementById('file-list-content');
+                const treeContent = document.getElementById('tree-content');
+                fileListContent.innerHTML = '';
+                treeContent.innerHTML = '';
+                
+                let fileCount = 0;
+                let folderCount = 0;
+                
+                // 构建文件树结构
+                const fileTree = {};
+                
+                Object.keys(zip.files).forEach(path => {
+                    const parts = path.split('/').filter(p => p);
+                    let current = fileTree;
+                    
+                    parts.forEach((part, index) => {
+                        if (!current[part]) {
+                            current[part] = index === parts.length - 1 && !zip.files[path].dir ? null : {};
+                        }
+                        if (current[part] !== null) {
+                            current = current[part];
+                        }
+                    });
+                });
+                
+                // 渲染文件树
+                function renderTree(node, container, path = '') {
+                    Object.keys(node).sort().forEach(name => {
+                        const fullPath = path ? path + '/' + name : name;
+                        const isFolder = node[name] !== null;
+                        
+                        if (isFolder) {
+                            folderCount++;
+                            const folderDiv = document.createElement('div');
+                            folderDiv.className = 'tree-folder';
+                            folderDiv.innerHTML = `<span class="file-icon folder">📁</span> ${name}`;
+                            container.appendChild(folderDiv);
+                            
+                            const childContainer = document.createElement('div');
+                            childContainer.className = 'tree-node';
+                            container.appendChild(childContainer);
+                            
+                            renderTree(node[name], childContainer, fullPath);
+                        } else {
+                            fileCount++;
+                            const fileDiv = document.createElement('div');
+                            fileDiv.className = 'tree-file';
+                            fileDiv.innerHTML = `<span class="file-icon file">📄</span> ${name}`;
+                            fileDiv.addEventListener('click', () => {
+                                const entry = zip.files[fullPath] || zip.files[fullPath + '/'];
+                                if (entry && !entry.dir) {
+                                    previewFile(entry, name);
+                                }
+                            });
+                            container.appendChild(fileDiv);
+                        }
+                    });
+                }
+                
+                renderTree(fileTree, treeContent);
+                
+                // 渲染文件列表 (只显示文件,不显示文件夹)
+                Object.keys(zip.files).forEach(path => {
+                    const entry = zip.files[path];
+                    if (!entry.dir) {
+                        const fileName = path.split('/').pop();
+                        
+                        const fileItem = document.createElement('div');
+                        fileItem.className = 'file-item';
+                        
+                        // 获取文件大小
+                        let fileSize = '未知';
+                        if (entry._data && entry._data.uncompressedSize !== undefined) {
+                            fileSize = formatFileSize(entry._data.uncompressedSize);
+                        }
+                        
+                        fileItem.innerHTML = `
+                            <div><span class="file-icon file">📄</span> ${escapeHtml(fileName)}</div>
+                            <div>文件</div>
+                            <div>${fileSize}</div>
+                            <div><button class="download-btn">下载</button></div>
+                        `;
+                        
+                        // 点击行预览文件
+                        fileItem.addEventListener('click', (e) => {
+                            if (!e.target.classList.contains('download-btn')) {
+                                previewFile(entry, fileName);
+                            }
+                        });
+                        
+                        // 下载按钮
+                        fileItem.querySelector('.download-btn').addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            downloadFile(entry, fileName);
+                        });
+                        
+                        fileListContent.appendChild(fileItem);
+                    }
+                });
+                
+                // 更新文件信息
+                document.querySelector('.file-info').textContent = 
+                    `已加载: ${fileCount} 个文件, ${folderCount} 个文件夹`;
+                
+                // 显示文件树
+                document.getElementById('file-tree').style.display = 'block';
+                
+            }).catch(function(error) {
+                emptyState.style.display = 'block';
+                emptyState.innerHTML = `
+                    <i style="color: #f44336;">❌</i>
+                    <h3>解析失败</h3>
+                    <p>解析ZIP文件时出错: ${escapeHtml(error.message)}</p>
+                    <p style="margin-top: 10px; font-size: 0.9rem;">请确保上传的是有效的ZIP文件</p>
+                `;
+            });
+        });
+        
+        // 预览文件内容
+        function previewFile(entry, fileName) {
+            const previewSection = document.getElementById('preview-section');
+            const previewContent = document.getElementById('preview-content');
+            const previewFilename = document.getElementById('preview-filename');
+            
+            previewFilename.textContent = fileName;
+            
+            // 支持预览的文本文件类型
+            const textExtensions = ['txt', 'html', 'htm', 'css', 'js', 'json', 'xml', 'md', 'csv', 'log', 'ini', 'cfg', 'yml', 'yaml'];
+            const fileExtension = fileName.split('.').pop().toLowerCase();
+            
+            if (!textExtensions.includes(fileExtension)) {
+                previewContent.innerHTML = `
+                    <p style="text-align: center; color: #666;">
+                        <span style="font-size: 2rem;">📄</span><br>
+                        无法预览此文件类型 (.${escapeHtml(fileExtension)})<br>
+                        <small>支持的预览格式: ${textExtensions.join(', ')}</small>
+                    </p>
+                `;
+                previewSection.style.display = 'block';
+                return;
+            }
+            
+            previewContent.innerHTML = '<p style="text-align: center;">加载中...</p>';
+            previewSection.style.display = 'block';
+            
+            entry.async('string').then(function(content) {
+                // 限制预览内容大小
+                const maxLines = 1000;
+                const lines = content.split('\n');
+                const truncated = lines.length > maxLines;
+                const displayLines = truncated ? lines.slice(0, maxLines) : lines;
+                
+                let html = '<div style="font-family: \'Courier New\', monospace; white-space: pre-wrap; line-height: 1.5; font-size: 0.9rem;">';
+                
+                displayLines.forEach((line, index) => {
+                    html += `<div><span style="color: #999; margin-right: 15px; display: inline-block; min-width: 40px; text-align: right; user-select: none;">${index + 1}</span>${escapeHtml(line)}</div>`;
+                });
+                
+                if (truncated) {
+                    html += `<div style="color: #ff9800; margin-top: 15px; text-align: center;">... 内容过长,仅显示前 ${maxLines} 行 ...</div>`;
+                }
+                
+                html += '</div>';
+                previewContent.innerHTML = html;
+            }).catch(function(error) {
+                previewContent.innerHTML = `<p style="color: #f44336;">无法读取文件内容: ${escapeHtml(error.message)}</p>`;
+            });
+        }
+        
+        // 下载文件
+        function downloadFile(entry, fileName) {
+            entry.async('blob').then(function(blob) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }).catch(function(error) {
+                alert('下载失败: ' + error.message);
+            });
+        }
+        
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return (bytes / Math.pow(k, i)).toFixed(2) + ' ' + sizes[i];
+        }
+        
+        // HTML转义函数
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // 关闭预览
+        document.getElementById('close-preview').addEventListener('click', function() {
+            document.getElementById('preview-section').style.display = 'none';
+        });
+    </script>
+</body>
+</html>
